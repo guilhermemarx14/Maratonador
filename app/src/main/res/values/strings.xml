@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">Maratonador</string>
+    <string name="splash_logo_description">Logo do Maratonador</string>
+    <string name="movie_loading">Carregando filme…</string>
+    <string name="movie_error">Erro ao carregar filme: %1$s</string>
+    <string name="retry_button">Tentar novamente</string>
+    <string name="movie_rating_format">Nota: %1$.1f (%2$d avaliações)</string>
+    <string name="movie_release_runtime_format">Lançamento: %1$s • %2$d min</string>
+    <string name="movie_release_only_format">Lançamento: %1$s</string>
+    <string name="movie_overview_title">Sinopse</string>
+    <string name="movie_gallery_title">Imagens</string>
+    <string name="movie_backdrop_description">Imagem de fundo do filme %1$s</string>
+    <string name="movie_poster_description">Pôster do filme %1$s</string>
+    <string name="movie_logo_description">Logo do filme %1$s</string>
+    <string name="movie_gallery_item_description">Imagem da galeria do filme %1$s</string>
+    <string name="trending_movies_title">Em alta hoje</string>
+    <string name="trending_movies_subtitle">Filmes populares no TMDB</string>
+    <string name="trending_movie_meta_format">★ %1$.1f • %2$s</string>
+    <string name="trending_movie_rating_only_format">★ %1$.1f</string>
+    <string name="trending_error">Erro ao carregar filmes em alta: %1$s</string>
+    <string name="navigate_back_description">Voltar</string>
+    <string name="movie_collection_title">Coleção</string>
+    <string name="movie_collection_subtitle">Faz parte da coleção</string>
+    <string name="movie_collection_poster_description">Pôster da coleção %1$s</string>
+    <string name="movie_collection_backdrop_description">Imagem de fundo da coleção %1$s</string>
+</resources>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Badge arredondado com gradiente -->
+    <path android:pathData="M34,10 L74,10 Q98,10 98,34 L98,74 Q98,98 74,98 L34,98 Q10,98 10,74 L10,34 Q10,10 34,10 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="92"
+                android:endY="92"
+                android:startX="16"
+                android:startY="16"
+                android:type="linear">
+                <item
+                    android:color="#5B4BFF"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF4D6D"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Letra "M" estilizada -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M29,74 L29,34 L38,34 L54,54 L70,34 L79,34 L79,74 L70,74 L70,48 L54,68 L38,48 L38,74 Z" />
+
+</vector>
