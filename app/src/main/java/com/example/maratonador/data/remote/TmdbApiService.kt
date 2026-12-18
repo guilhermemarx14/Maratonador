@@ -1,5 +1,6 @@
 package com.example.maratonador.data.remote
 
+import com.example.maratonador.data.model.CollectionDetails
 import com.example.maratonador.data.model.Movie
 import com.example.maratonador.data.model.TrendingMoviesResponse
 import retrofit2.http.GET
@@ -22,4 +23,10 @@ interface TmdbApiService {
         @Query("language") language: String? = null,
         @Query("include_image_language") includeImageLanguage: String? = null,
     ): Movie
+
+    @GET("collection/{collection_id}")
+    suspend fun getCollection(
+        @Path("collection_id") collectionId: Int,
+        @Query("language") language: String = "en-US",
+    ): CollectionDetails
 }

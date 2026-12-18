@@ -17,6 +17,21 @@ val localProperties = Properties().apply {
 val tmdbBearerToken = (localProperties.getProperty("TMDB_BEARER_TOKEN")
     ?: System.getenv("TMDB_BEARER_TOKEN")
     ?: "")
+    .trim()
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+
+val traktClientId = (localProperties.getProperty("TRAKT_CLIENT_ID")
+    ?: System.getenv("TRAKT_CLIENT_ID")
+    ?: "")
+    .trim()
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+
+val traktClientSecret = (localProperties.getProperty("TRAKT_CLIENT_SECRET")
+    ?: System.getenv("TRAKT_CLIENT_SECRET")
+    ?: "")
+    .trim()
     .replace("\\", "\\\\")
     .replace("\"", "\\\"")
 
@@ -34,6 +49,8 @@ android {
         versionName = "1.0"
 
         buildConfigField("String", "TMDB_BEARER_TOKEN", "\"$tmdbBearerToken\"")
+        buildConfigField("String", "TRAKT_CLIENT_ID", "\"$traktClientId\"")
+        buildConfigField("String", "TRAKT_CLIENT_SECRET", "\"$traktClientSecret\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -70,6 +87,7 @@ dependencies {
     implementation(libs.okhttp.logging.interceptor)
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)
+    implementation(libs.youtube.player)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)

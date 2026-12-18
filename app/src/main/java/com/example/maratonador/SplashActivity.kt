@@ -4,8 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import androidx.activity.SystemBarStyle
@@ -13,17 +11,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import com.example.maratonador.data.auth.TraktAuthRepository
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @SuppressLint("CustomSplashScreen")
 class SplashActivity : AppCompatActivity() {
 
-    private val handler = Handler(Looper.getMainLooper())
-    private val navigateToMain = Runnable {
-        if (!isFinishing && !isDestroyed) {
-            startActivity(Intent(this, MainActivity::class.java))
-            finish()
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,7 +35,21 @@ class SplashActivity : AppCompatActivity() {
         }
 
         animateSplashElements()
-        handler.postDelayed(navigateToMain, SPLASH_DURATION_MS)
+        routeAfterSplash()
+    }
+
+    private fun routeAfterSplash() {
+        val repository = TraktAuthRepository(this)
+        lifecycleScope.launch {
+            val startedAt = System.currentTimeMillis()
+            val authenticated = repository.isConfigured && repository.ensureValidSession()
+            val remaining = SPLASH_DURATION_MS - (System.currentTimeMillis() - startedAt)
+            if (remaining > 0) delay(remaining)
+
+            val target = if (authenticated) MainActivity::class.java else LoginActivity::class.java
+            startActivity(Intent(this@SplashActivity, target))
+            finish()
+        }
     }
 
     private fun animateSplashElements() {
@@ -68,11 +77,6 @@ class SplashActivity : AppCompatActivity() {
             .setDuration(550L)
             .setInterpolator(interpolator)
             .start()
-    }
-
-    override fun onDestroy() {
-        handler.removeCallbacks(navigateToMain)
-        super.onDestroy()
     }
 
     private companion object {

@@ -25,9 +25,9 @@
         </aapt:attr>
     </path>
 
-    <!-- Letra "M" estilizada -->
+    <!-- Letra "X" estilizada -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M29,74 L29,34 L38,34 L54,54 L70,34 L79,34 L79,74 L70,74 L70,48 L54,68 L38,48 L38,74 Z" />
+        android:pathData="M31,32 L41,32 L54,46 L67,32 L77,32 L59,54 L77,76 L67,76 L54,62 L41,76 L31,76 L49,54 Z" />
 
 </vector>

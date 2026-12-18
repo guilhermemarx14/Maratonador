@@ -10,12 +10,11 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.example.maratonador.R
-import com.example.maratonador.data.model.TrendingMovie
-import com.example.maratonador.data.remote.TmdbClient
+import com.example.maratonador.data.model.TrendingMovieUi
 
 class TrendingMoviesAdapter(
-    private val onMovieClick: (TrendingMovie) -> Unit,
-) : ListAdapter<TrendingMovie, TrendingMoviesAdapter.ViewHolder>(DiffCallback) {
+    private val onMovieClick: (TrendingMovieUi) -> Unit,
+) : ListAdapter<TrendingMovieUi, TrendingMoviesAdapter.ViewHolder>(DiffCallback) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val view = LayoutInflater.from(parent.context)
@@ -29,27 +28,27 @@ class TrendingMoviesAdapter(
 
     class ViewHolder(
         itemView: View,
-        private val onMovieClick: (TrendingMovie) -> Unit,
+        private val onMovieClick: (TrendingMovieUi) -> Unit,
     ) : RecyclerView.ViewHolder(itemView) {
 
         private val posterImage: ImageView = itemView.findViewById(R.id.iv_poster)
         private val titleText: TextView = itemView.findViewById(R.id.tv_title)
         private val metaText: TextView = itemView.findViewById(R.id.tv_meta)
 
-        fun bind(movie: TrendingMovie) {
+        fun bind(movie: TrendingMovieUi) {
             val context = itemView.context
             titleText.text = movie.title
 
-            val releaseYear = movie.releaseDate?.take(4).orEmpty()
-            metaText.text = if (releaseYear.isNotBlank()) {
-                context.getString(R.string.trending_movie_meta_format, movie.voteAverage, releaseYear)
-            } else {
-                context.getString(R.string.trending_movie_rating_only_format, movie.voteAverage)
+            val rating = movie.rating
+            metaText.text = when {
+                rating != null && movie.year != null ->
+                    context.getString(R.string.trending_movie_meta_format, rating, movie.year.toString())
+                rating != null -> context.getString(R.string.trending_movie_rating_only_format, rating)
+                else -> movie.year?.toString().orEmpty()
             }
 
             posterImage.contentDescription = context.getString(R.string.movie_poster_description, movie.title)
-            val posterUrl = TmdbClient.imageUrl(movie.posterPath, size = "w342")
-            posterImage.load(posterUrl) {
+            posterImage.load(movie.posterUrl) {
                 crossfade(true)
             }
 
@@ -59,11 +58,11 @@ class TrendingMoviesAdapter(
         }
     }
 
-    private object DiffCallback : DiffUtil.ItemCallback<TrendingMovie>() {
-        override fun areItemsTheSame(oldItem: TrendingMovie, newItem: TrendingMovie): Boolean =
-            oldItem.id == newItem.id
+    private object DiffCallback : DiffUtil.ItemCallback<TrendingMovieUi>() {
+        override fun areItemsTheSame(oldItem: TrendingMovieUi, newItem: TrendingMovieUi): Boolean =
+            oldItem.tmdbId == newItem.tmdbId
 
-        override fun areContentsTheSame(oldItem: TrendingMovie, newItem: TrendingMovie): Boolean =
+        override fun areContentsTheSame(oldItem: TrendingMovieUi, newItem: TrendingMovieUi): Boolean =
             oldItem == newItem
     }
 }

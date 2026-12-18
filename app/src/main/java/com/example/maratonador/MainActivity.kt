@@ -13,8 +13,9 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.example.maratonador.data.model.TrendingMovie
-import com.example.maratonador.data.remote.TmdbClient
+import com.example.maratonador.data.model.TrendingMovieUi
+import com.example.maratonador.data.model.toUi
+import com.example.maratonador.data.remote.TraktClient
 import com.example.maratonador.ui.trending.TrendingMoviesAdapter
 import kotlinx.coroutines.launch
 
@@ -26,7 +27,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var trendingRecyclerView: RecyclerView
 
     private val adapter = TrendingMoviesAdapter { movie ->
-        startActivity(MovieDetailActivity.createIntent(this, movie.id, movie.title))
+        startActivity(
+            MovieDetailActivity.createIntent(this, movie.tmdbId, movie.title, movie.traktId),
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,12 +64,9 @@ class MainActivity : AppCompatActivity() {
         showLoading()
         lifecycleScope.launch {
             runCatching {
-                TmdbClient.api.getTrendingMovies(
-                    timeWindow = TIME_WINDOW_DAY,
-                    language = LANGUAGE_EN_US,
-                )
-            }.onSuccess { response ->
-                showMovies(response.results)
+                TraktClient.api.getTrendingMovies().mapNotNull { it.toUi() }
+            }.onSuccess { movies ->
+                showMovies(movies)
             }.onFailure { throwable ->
                 showError(throwable.localizedMessage ?: throwable.javaClass.simpleName)
             }
@@ -79,7 +79,7 @@ class MainActivity : AppCompatActivity() {
         trendingRecyclerView.isVisible = false
     }
 
-    private fun showMovies(movies: List<TrendingMovie>) {
+    private fun showMovies(movies: List<TrendingMovieUi>) {
         progressBar.isVisible = false
         errorContainer.isVisible = false
         trendingRecyclerView.isVisible = true
@@ -95,7 +95,5 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val GRID_SPAN_COUNT = 2
-        const val TIME_WINDOW_DAY = "day"
-        const val LANGUAGE_EN_US = "en-US"
     }
 }
