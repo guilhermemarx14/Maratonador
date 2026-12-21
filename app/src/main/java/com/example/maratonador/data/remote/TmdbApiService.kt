@@ -3,6 +3,8 @@ package com.example.maratonador.data.remote
 import com.example.maratonador.data.model.CollectionDetails
 import com.example.maratonador.data.model.Movie
 import com.example.maratonador.data.model.TrendingMoviesResponse
+import com.example.maratonador.data.model.TvSeason
+import com.example.maratonador.data.model.TvShow
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -23,6 +25,19 @@ interface TmdbApiService {
         @Query("language") language: String? = null,
         @Query("include_image_language") includeImageLanguage: String? = null,
     ): Movie
+
+    @GET("tv/{tv_id}")
+    suspend fun getTvShow(
+        @Path("tv_id") tvId: Int,
+        @Query("language") language: String = "en-US",
+    ): TvShow
+
+    @GET("tv/{tv_id}/season/{season_number}")
+    suspend fun getTvSeason(
+        @Path("tv_id") tvId: Int,
+        @Path("season_number") seasonNumber: Int,
+        @Query("language") language: String = "en-US",
+    ): TvSeason
 
     @GET("collection/{collection_id}")
     suspend fun getCollection(

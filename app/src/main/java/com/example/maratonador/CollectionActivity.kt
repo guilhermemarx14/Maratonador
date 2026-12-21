@@ -17,7 +17,9 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.maratonador.data.model.CollectionDetails
 import com.example.maratonador.data.remote.TmdbClient
-import com.example.maratonador.ui.collection.CollectionMoviesAdapter
+import com.example.maratonador.data.watched.WatchedMoviesStore
+import com.example.maratonador.ui.media.MediaListAdapter
+import com.example.maratonador.ui.media.MediaActionsController
 import com.google.android.material.appbar.MaterialToolbar
 import kotlinx.coroutines.launch
 
@@ -31,7 +33,11 @@ class CollectionActivity : AppCompatActivity() {
 
     private var collectionId: Int = INVALID_ID
 
-    private val adapter = CollectionMoviesAdapter { part ->
+    private val actions by lazy { MediaActionsController(this, lifecycleScope) }
+
+    private val adapter = MediaListAdapter(
+        onMenuClick = { part, anchor -> actions.show(anchor, part) },
+    ) { part ->
         startActivity(MovieDetailActivity.createIntent(this, part.id, part.title))
     }
 
@@ -64,6 +70,8 @@ class CollectionActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btn_retry).setOnClickListener { loadCollection() }
         loadCollection()
+        lifecycleScope.launch { actions.refreshWatchlist() }
+        lifecycleScope.launch { WatchedMoviesStore.watched.collect { adapter.notifyDataSetChanged() } }
     }
 
     private fun loadCollection() {
@@ -72,7 +80,11 @@ class CollectionActivity : AppCompatActivity() {
         recyclerView.isVisible = false
 
         lifecycleScope.launch {
-            runCatching { TmdbClient.api.getCollection(collectionId) }
+            runCatching {
+                val collection = TmdbClient.api.getCollection(collectionId)
+                WatchedMoviesStore.ensureLoaded(applicationContext)
+                collection
+            }
                 .onSuccess { showCollection(it) }
                 .onFailure { showError(it.localizedMessage ?: it.javaClass.simpleName) }
         }

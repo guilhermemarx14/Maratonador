@@ -45,5 +45,7 @@ object TmdbClient {
     }
 
     fun imageUrl(path: String?, size: String = "w500"): String? =
-        path?.takeIf { it.isNotBlank() }?.let { "$BASE_IMAGE_URL$size$it" }
+        path?.takeIf { it.isNotBlank() }?.let {
+            if (it.startsWith("http")) it else "$BASE_IMAGE_URL$size$it"
+        }
 }

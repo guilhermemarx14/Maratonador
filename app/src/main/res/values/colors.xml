@@ -4,4 +4,17 @@
     <color name="white">#FFFFFFFF</color>
     <color name="splash_background">#FF101322</color>
     <color name="splash_title">#FFFFFFFF</color>
+    <color name="dark_background">#FF101322</color>
+    <color name="dark_surface">#FF181C30</color>
+    <color name="dark_surface_variant">#FF22273D</color>
+    <color name="dark_primary">#FFB9A7FF</color>
+    <color name="dark_on_primary">#FF2A1A6B</color>
+    <color name="dark_primary_container">#FF3F2F8A</color>
+    <color name="dark_on_primary_container">#FFE6DEFF</color>
+    <color name="dark_secondary">#FFC9C2DC</color>
+    <color name="dark_on_background">#FFE6E7F2</color>
+    <color name="dark_on_surface_variant">#FFC4C6D8</color>
+    <color name="dark_outline">#FF8E90A3</color>
+    <color name="dark_error">#FFFFB4AB</color>
+    <color name="progress_track">#FF4A4F6A</color>
 </resources>

@@ -1,4 +1,4 @@
-package com.example.maratonador.ui.collection
+package com.example.maratonador.ui.media
 
 import android.view.LayoutInflater
 import android.view.View
@@ -13,30 +13,46 @@ import coil.load
 import com.example.maratonador.R
 import com.example.maratonador.data.model.CollectionPart
 import com.example.maratonador.data.remote.TmdbClient
+import com.example.maratonador.data.watched.WatchedMoviesStore
 
-class CollectionMoviesAdapter(
+class MediaListAdapter(
+    private val onMenuClick: ((CollectionPart, View) -> Unit)? = null,
+    private val dimWatched: Boolean = true,
+    private val menuOnShows: Boolean = false,
     private val onMovieClick: (CollectionPart) -> Unit,
-) : ListAdapter<CollectionPart, CollectionMoviesAdapter.ViewHolder>(DiffCallback) {
+) : ListAdapter<CollectionPart, MediaListAdapter.ViewHolder>(DiffCallback) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_collection_movie, parent, false)
-        return ViewHolder(view, onMovieClick)
+            .inflate(R.layout.item_media_row, parent, false)
+        return ViewHolder(view, onMovieClick, onMenuClick, dimWatched, menuOnShows)
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         holder.bind(getItem(position))
     }
 
+    private companion object {
+        const val WATCHED_ALPHA = 0.45f
+    }
+
     class ViewHolder(
         itemView: View,
         private val onMovieClick: (CollectionPart) -> Unit,
+        private val onMenuClick: ((CollectionPart, View) -> Unit)?,
+        private val dimWatched: Boolean,
+        private val menuOnShows: Boolean,
     ) : RecyclerView.ViewHolder(itemView) {
 
         private val posterImage: ImageView = itemView.findViewById(R.id.iv_part_poster)
         private val titleText: TextView = itemView.findViewById(R.id.tv_part_title)
         private val metaText: TextView = itemView.findViewById(R.id.tv_part_meta)
         private val overviewText: TextView = itemView.findViewById(R.id.tv_part_overview)
+        private val optionsButton: View = itemView.findViewById(R.id.btn_options)
+        private val progressContainer: View = itemView.findViewById(R.id.progress_container)
+        private val progressBar: com.google.android.material.progressindicator.LinearProgressIndicator =
+            itemView.findViewById(R.id.progress_watched)
+        private val progressLabel: TextView = itemView.findViewById(R.id.tv_progress_label)
 
         fun bind(part: CollectionPart) {
             val context = itemView.context
@@ -55,12 +71,28 @@ class CollectionMoviesAdapter(
             overviewText.text = part.overview
             overviewText.isVisible = !part.overview.isNullOrBlank()
 
+            val total = part.totalCount
+            val watched = part.watchedCount
+            progressContainer.isVisible = total != null && watched != null && total > 0
+            if (total != null && watched != null && total > 0) {
+                val done = watched.coerceIn(0, total)
+                progressBar.max = total
+                progressBar.setProgressCompat(done, false)
+                progressLabel.text = context.getString(R.string.progress_label_format, done, total - done)
+            }
+
             posterImage.contentDescription = context.getString(R.string.movie_poster_description, part.title)
             posterImage.load(TmdbClient.imageUrl(part.posterPath, size = "w185")) {
                 crossfade(true)
             }
 
+            (itemView as ViewGroup).getChildAt(0).alpha =
+                if (dimWatched && !part.isShow && WatchedMoviesStore.isWatched(part.id)) 0.45f else 1f
+
             itemView.setOnClickListener { onMovieClick(part) }
+
+            optionsButton.isVisible = onMenuClick != null && (menuOnShows || !part.isShow)
+            optionsButton.setOnClickListener { onMenuClick?.invoke(part, optionsButton) }
         }
     }
 

@@ -26,4 +26,9 @@ data class CollectionPart(
     val releaseDate: String? = null,
     @SerializedName("vote_average")
     val voteAverage: Double = 0.0,
-)
+    val mediaType: String = "movie",
+    val watchedCount: Int? = null,
+    val totalCount: Int? = null,
+) {
+    val isShow: Boolean get() = mediaType == "show"
+}

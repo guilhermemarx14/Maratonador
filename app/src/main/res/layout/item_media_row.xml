@@ -52,6 +52,33 @@
                 android:textAppearance="?attr/textAppearanceBodySmall"
                 tools:text="★ 7.0 • 2003" />
 
+            <LinearLayout
+                android:id="@+id/progress_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/progress_watched"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="100"
+                    app:indicatorColor="?attr/colorPrimary"
+                    app:trackColor="@color/progress_track"
+                    app:trackCornerRadius="4dp"
+                    app:trackThickness="8dp" />
+
+                <TextView
+                    android:id="@+id/tv_progress_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    tools:text="12 watched • 8 left" />
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/tv_part_overview"
                 android:layout_width="match_parent"
@@ -62,6 +89,16 @@
                 android:textAppearance="?attr/textAppearanceBodySmall"
                 tools:text="Neo and the rebels continue the fight against the machines." />
         </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/btn_options"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="top"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/movie_options_description"
+            android:src="@drawable/ic_more_vert"
+            android:visibility="gone" />
     </LinearLayout>
 
 </com.google.android.material.card.MaterialCardView>

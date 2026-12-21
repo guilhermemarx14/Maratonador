@@ -1,36 +1,21 @@
 package com.example.maratonador
 
 import android.os.Bundle
-import android.view.View
-import android.widget.Button
-import android.widget.ProgressBar
-import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.isVisible
+import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import com.example.maratonador.data.model.TrendingMovieUi
-import com.example.maratonador.data.model.toUi
-import com.example.maratonador.data.remote.TraktClient
-import com.example.maratonador.ui.trending.TrendingMoviesAdapter
+import androidx.viewpager2.adapter.FragmentStateAdapter
+import androidx.viewpager2.widget.ViewPager2
+import com.example.maratonador.data.watched.WatchedMoviesStore
+import com.example.maratonador.ui.media.MediaTabsFragment
+import com.google.android.material.tabs.TabLayout
+import com.google.android.material.tabs.TabLayoutMediator
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
-
-    private lateinit var progressBar: ProgressBar
-    private lateinit var errorContainer: View
-    private lateinit var errorText: TextView
-    private lateinit var trendingRecyclerView: RecyclerView
-
-    private val adapter = TrendingMoviesAdapter { movie ->
-        startActivity(
-            MovieDetailActivity.createIntent(this, movie.tmdbId, movie.title, movie.traktId),
-        )
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,58 +27,21 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        bindViews()
-        loadTrendingMovies()
-    }
+        lifecycleScope.launch { WatchedMoviesStore.refresh(this@MainActivity) }
 
-    private fun bindViews() {
-        progressBar = findViewById(R.id.progress_bar)
-        errorContainer = findViewById(R.id.error_container)
-        errorText = findViewById(R.id.tv_error)
-        trendingRecyclerView = findViewById(R.id.rv_trending_movies)
-
-        trendingRecyclerView.layoutManager = GridLayoutManager(this, GRID_SPAN_COUNT)
-        trendingRecyclerView.adapter = adapter
-
-        findViewById<Button>(R.id.btn_retry).setOnClickListener {
-            loadTrendingMovies()
+        val viewPager = findViewById<ViewPager2>(R.id.view_pager)
+        viewPager.adapter = object : FragmentStateAdapter(this) {
+            override fun getItemCount(): Int = 2
+            override fun createFragment(position: Int): Fragment =
+                MediaTabsFragment.newInstance(shows = position == 1)
         }
-    }
 
-    private fun loadTrendingMovies() {
-        showLoading()
-        lifecycleScope.launch {
-            runCatching {
-                TraktClient.api.getTrendingMovies().mapNotNull { it.toUi() }
-            }.onSuccess { movies ->
-                showMovies(movies)
-            }.onFailure { throwable ->
-                showError(throwable.localizedMessage ?: throwable.javaClass.simpleName)
-            }
+        if (savedInstanceState == null) {
+            viewPager.setCurrentItem(1, false)
         }
-    }
 
-    private fun showLoading() {
-        progressBar.isVisible = true
-        errorContainer.isVisible = false
-        trendingRecyclerView.isVisible = false
-    }
-
-    private fun showMovies(movies: List<TrendingMovieUi>) {
-        progressBar.isVisible = false
-        errorContainer.isVisible = false
-        trendingRecyclerView.isVisible = true
-        adapter.submitList(movies)
-    }
-
-    private fun showError(message: String) {
-        progressBar.isVisible = false
-        errorContainer.isVisible = true
-        trendingRecyclerView.isVisible = false
-        errorText.text = getString(R.string.trending_error, message)
-    }
-
-    private companion object {
-        const val GRID_SPAN_COUNT = 2
+        TabLayoutMediator(findViewById<TabLayout>(R.id.tab_layout), viewPager) { tab, position ->
+            tab.setText(if (position == 0) R.string.tab_movies else R.string.tab_series)
+        }.attach()
     }
 }

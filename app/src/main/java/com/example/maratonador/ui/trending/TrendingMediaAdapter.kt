@@ -5,21 +5,25 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.example.maratonador.R
-import com.example.maratonador.data.model.TrendingMovieUi
+import com.example.maratonador.data.model.TrendingMediaUi
+import com.example.maratonador.data.watched.WatchedMoviesStore
 
-class TrendingMoviesAdapter(
-    private val onMovieClick: (TrendingMovieUi) -> Unit,
-) : ListAdapter<TrendingMovieUi, TrendingMoviesAdapter.ViewHolder>(DiffCallback) {
+class TrendingMediaAdapter(
+    private val onMenuClick: ((TrendingMediaUi, View) -> Unit)? = null,
+    private val dimWatched: Boolean = true,
+    private val onMovieClick: (TrendingMediaUi) -> Unit,
+) : ListAdapter<TrendingMediaUi, TrendingMediaAdapter.ViewHolder>(DiffCallback) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_trending_movie, parent, false)
-        return ViewHolder(view, onMovieClick)
+            .inflate(R.layout.item_media_card, parent, false)
+        return ViewHolder(view, onMovieClick, onMenuClick, dimWatched)
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
@@ -28,14 +32,17 @@ class TrendingMoviesAdapter(
 
     class ViewHolder(
         itemView: View,
-        private val onMovieClick: (TrendingMovieUi) -> Unit,
+        private val onMovieClick: (TrendingMediaUi) -> Unit,
+        private val onMenuClick: ((TrendingMediaUi, View) -> Unit)?,
+        private val dimWatched: Boolean,
     ) : RecyclerView.ViewHolder(itemView) {
 
         private val posterImage: ImageView = itemView.findViewById(R.id.iv_poster)
         private val titleText: TextView = itemView.findViewById(R.id.tv_title)
         private val metaText: TextView = itemView.findViewById(R.id.tv_meta)
+        private val optionsButton: View = itemView.findViewById(R.id.btn_options)
 
-        fun bind(movie: TrendingMovieUi) {
+        fun bind(movie: TrendingMediaUi) {
             val context = itemView.context
             titleText.text = movie.title
 
@@ -52,17 +59,23 @@ class TrendingMoviesAdapter(
                 crossfade(true)
             }
 
+            (itemView as ViewGroup).getChildAt(0).alpha =
+                if (dimWatched && WatchedMoviesStore.isWatched(movie.tmdbId)) 0.45f else 1f
+
             itemView.setOnClickListener {
                 onMovieClick(movie)
             }
+
+            optionsButton.isVisible = onMenuClick != null
+            optionsButton.setOnClickListener { onMenuClick?.invoke(movie, optionsButton) }
         }
     }
 
-    private object DiffCallback : DiffUtil.ItemCallback<TrendingMovieUi>() {
-        override fun areItemsTheSame(oldItem: TrendingMovieUi, newItem: TrendingMovieUi): Boolean =
+    private object DiffCallback : DiffUtil.ItemCallback<TrendingMediaUi>() {
+        override fun areItemsTheSame(oldItem: TrendingMediaUi, newItem: TrendingMediaUi): Boolean =
             oldItem.tmdbId == newItem.tmdbId
 
-        override fun areContentsTheSame(oldItem: TrendingMovieUi, newItem: TrendingMovieUi): Boolean =
+        override fun areContentsTheSame(oldItem: TrendingMediaUi, newItem: TrendingMediaUi): Boolean =
             oldItem == newItem
     }
 }

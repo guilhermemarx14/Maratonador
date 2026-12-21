@@ -24,7 +24,7 @@ data class TraktMovieDetail(
     @SerializedName("country")
     val country: String? = null,
     @SerializedName("ids")
-    val ids: TraktMovieIds? = null,
+    val ids: TraktMediaIds? = null,
 )
 
 data class TraktMovieStats(
@@ -46,5 +46,7 @@ data class TraktSearchResult(
     @SerializedName("type")
     val type: String?,
     @SerializedName("movie")
-    val movie: TraktMovie?,
+    val movie: TraktMedia? = null,
+    @SerializedName("show")
+    val show: TraktMedia? = null,
 )
