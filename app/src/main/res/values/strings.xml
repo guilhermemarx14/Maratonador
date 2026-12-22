@@ -103,7 +103,7 @@
     <string name="search_prompt_shows">Type to search all TV shows</string>
     <string name="history_empty_shows">No watched TV shows yet</string>
     <string name="tab_to_watch">To watch</string>
-    <string name="to_watch_empty">Nothing to watch right now</string>
+    <string name="to_watch_empty">You\'re all caught up! Nothing to watch right now.</string>
     <string name="to_watch_error">Failed to load next episodes: %1$s</string>
     <string name="to_watch_sign_in_required">Sign in to Trakt to see your next episodes</string>
     <string name="menu_mark_watched_now">Mark watched now</string>

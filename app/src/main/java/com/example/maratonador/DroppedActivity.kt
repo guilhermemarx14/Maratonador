@@ -20,11 +20,9 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.maratonador.data.auth.TraktAuthRepository
 import com.example.maratonador.data.model.CollectionPart
 import com.example.maratonador.data.model.ShowProgressLoader
-import com.example.maratonador.data.model.TraktSyncIds
-import com.example.maratonador.data.model.TraktSyncItem
-import com.example.maratonador.data.model.TraktSyncRequest
-import com.example.maratonador.data.model.toHiddenPart
-import com.example.maratonador.data.remote.TraktClient
+import com.example.maratonador.data.hidden.DroppedShowsStore
+import com.example.maratonador.data.hidden.sync
+import com.example.maratonador.data.hidden.push
 import com.example.maratonador.ui.media.MediaListAdapter
 import com.google.android.material.appbar.MaterialToolbar
 import kotlinx.coroutines.CancellationException
@@ -38,7 +36,6 @@ class DroppedActivity : AppCompatActivity() {
     private lateinit var recyclerView: RecyclerView
 
     private var items: List<CollectionPart> = emptyList()
-    private val traktIds = mutableMapOf<Int, Int?>()
 
     private val auth by lazy { TraktAuthRepository(applicationContext) }
 
@@ -75,42 +72,46 @@ class DroppedActivity : AppCompatActivity() {
     }
 
     private fun load() {
-        progressBar.isVisible = true
-        errorContainer.isVisible = false
-        recyclerView.isVisible = false
+        items = DroppedShowsStore.store.all().map { it.part }.sortedBy { it.title.lowercase() }
+        if (items.isEmpty()) {
+            progressBar.isVisible = true
+            errorContainer.isVisible = false
+            recyclerView.isVisible = false
+        } else {
+            render()
+        }
         lifecycleScope.launch {
             val token = auth.validAccessToken()
             if (token == null) {
-                showMessage(getString(R.string.to_watch_sign_in_required))
+                render()
                 return@launch
             }
-            runCatching {
-                TraktClient.api.getDropped("Bearer $token", extended = "full").mapNotNull { it.toHiddenPart() }
-            }.onSuccess { entries ->
-                traktIds.clear()
-                entries.forEach { (part, traktId) -> traktIds[part.id] = traktId }
-                items = entries.map { it.first }.sortedBy { it.title.lowercase() }
+            val bearer = "Bearer $token"
+            try {
+                val synced = DroppedShowsStore.sync(bearer)
+                items = synced.map { it.part }.sortedBy { it.title.lowercase() }
                 render()
-                loadProgress(token, entries)
-            }.onFailure { throwable ->
-                if (throwable is CancellationException) throw throwable
-                showMessage(
-                    getString(
-                        R.string.dropped_error,
-                        throwable.localizedMessage ?: throwable.javaClass.simpleName,
-                    ),
-                )
+                loadProgress(bearer)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                render()
+                loadProgress(bearer)
             }
         }
     }
 
-    private fun loadProgress(token: String, entries: List<Pair<CollectionPart, Int?>>) {
+    private fun loadProgress(bearer: String) {
+        val entries = DroppedShowsStore.store.all().map { it.part to it.traktId }
+            .sortedBy { it.first.title.lowercase() }
+        if (entries.isEmpty()) return
         lifecycleScope.launch {
             val enriched = runCatching {
-                ShowProgressLoader.withProgress("Bearer $token", entries.sortedBy { it.first.title.lowercase() })
+                ShowProgressLoader.withProgress(bearer, entries)
             }.getOrNull() ?: return@launch
-            val removed = items.map { it.id }.toSet()
-            items = enriched.filter { it.id in removed }
+            DroppedShowsStore.store.updateParts(enriched)
+            val current = items.map { it.id }.toSet()
+            items = enriched.filter { it.id in current }
             render()
         }
     }
@@ -138,29 +139,17 @@ class DroppedActivity : AppCompatActivity() {
     }
 
     private fun resume(part: CollectionPart) {
-        val traktId = traktIds[part.id]
-        if (traktId == null) {
-            toast(getString(R.string.action_failed, "missing show id"))
-            return
-        }
+        DroppedShowsStore.store.remove(part.id)
+        items = items.filterNot { it.id == part.id }
+        render()
+        toast(getString(R.string.action_undropped))
         lifecycleScope.launch {
-            val token = auth.validAccessToken()
-            if (token == null) {
-                toast(getString(R.string.action_sign_in_required))
-                return@launch
-            }
+            val token = auth.validAccessToken() ?: return@launch
             try {
-                TraktClient.api.undropShow(
-                    "Bearer $token",
-                    TraktSyncRequest(shows = listOf(TraktSyncItem(TraktSyncIds(trakt = traktId)))),
-                )
-                items = items.filterNot { it.id == part.id }
-                render()
-                toast(getString(R.string.action_undropped))
+                DroppedShowsStore.push("Bearer $token")
             } catch (error: CancellationException) {
                 throw error
-            } catch (error: Exception) {
-                toast(getString(R.string.action_failed, error.localizedMessage ?: error.javaClass.simpleName))
+            } catch (_: Exception) {
             }
         }
     }

@@ -18,6 +18,11 @@ import com.example.maratonador.HiddenProgressActivity
 import com.example.maratonador.R
 import com.example.maratonador.ShowDetailActivity
 import com.example.maratonador.data.auth.TraktAuthRepository
+import com.example.maratonador.data.hidden.DroppedShowsStore
+import com.example.maratonador.data.hidden.HiddenShowsStore
+import com.example.maratonador.data.hidden.LocalShow
+import com.example.maratonador.data.hidden.push
+import com.example.maratonador.data.hidden.sync
 import com.example.maratonador.data.model.CollectionPart
 import com.example.maratonador.data.model.TraktEpisodeInfo
 import com.example.maratonador.data.model.TraktMedia
@@ -55,6 +60,8 @@ class ToWatchFragment : Fragment(R.layout.fragment_trending) {
 
     private val auth by lazy { TraktAuthRepository(requireContext().applicationContext) }
 
+    private val emptyAdapter = MessageAdapter { load() }
+
     private val adapter: MediaListAdapter = MediaListAdapter(
         onMenuClick = { part, anchor -> showMenu(part, anchor) },
         menuOnShows = true,
@@ -71,6 +78,7 @@ class ToWatchFragment : Fragment(R.layout.fragment_trending) {
 
         recyclerView.layoutManager = LinearLayoutManager(requireContext())
         recyclerView.adapter = ConcatAdapter(
+            emptyAdapter,
             adapter,
             FooterAdapter(
                 onHiddenClick = {
@@ -132,23 +140,25 @@ class ToWatchFragment : Fragment(R.layout.fragment_trending) {
         return results.mapNotNull { it.getOrNull() }
     }
 
-    private suspend fun loadHiddenShowIds(bearer: String): Set<Int?> =
+    private suspend fun loadHiddenShowIds(bearer: String): Set<Int?> {
         try {
-            TraktClient.api.getHiddenProgress(bearer).mapNotNull { it.show?.ids?.trakt }.toSet()
+            HiddenShowsStore.sync(bearer)
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            emptySet()
         }
+        return HiddenShowsStore.store.traktIds()
+    }
 
-    private suspend fun loadDroppedShowIds(bearer: String): Set<Int?> =
+    private suspend fun loadDroppedShowIds(bearer: String): Set<Int?> {
         try {
-            TraktClient.api.getDropped(bearer).mapNotNull { it.show?.ids?.trakt }.toSet()
+            DroppedShowsStore.sync(bearer)
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            emptySet()
         }
+        return DroppedShowsStore.store.traktIds()
+    }
 
     private suspend fun nextEpisodeFor(bearer: String, item: TraktWatchlistItem): Result<Entry?> {
         val show = item.show ?: return Result.success(null)
@@ -211,14 +221,10 @@ class ToWatchFragment : Fragment(R.layout.fragment_trending) {
             toast(getString(R.string.action_failed, "missing show id"))
             return
         }
-        perform(R.string.action_hidden_progress) { bearer ->
-            TraktClient.api.hideFromProgress(
-                bearer,
-                TraktSyncRequest(shows = listOf(TraktSyncItem(TraktSyncIds(trakt = showId)))),
-            )
-            entries = entries.filterNot { it.part.id == entry.part.id }
-            render()
-        }
+        HiddenShowsStore.store.add(LocalShow(entry.part, showId, pending = true))
+        removeEntry(entry)
+        toast(getString(R.string.action_hidden_progress))
+        pushLocal { HiddenShowsStore.push(it) }
     }
 
     private fun dropShow(entry: Entry) {
@@ -227,13 +233,26 @@ class ToWatchFragment : Fragment(R.layout.fragment_trending) {
             toast(getString(R.string.action_failed, "missing show id"))
             return
         }
-        perform(R.string.action_dropped) { bearer ->
-            TraktClient.api.dropShow(
-                bearer,
-                TraktSyncRequest(shows = listOf(TraktSyncItem(TraktSyncIds(trakt = showId)))),
-            )
-            entries = entries.filterNot { it.part.id == entry.part.id }
-            render()
+        DroppedShowsStore.store.add(LocalShow(entry.part, showId, pending = true))
+        removeEntry(entry)
+        toast(getString(R.string.action_dropped))
+        pushLocal { DroppedShowsStore.push(it) }
+    }
+
+    private fun removeEntry(entry: Entry) {
+        entries = entries.filterNot { it.part.id == entry.part.id }
+        render()
+    }
+
+    private fun pushLocal(push: suspend (String) -> Unit) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val token = auth.validAccessToken() ?: return@launch
+            try {
+                push("Bearer $token")
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -261,14 +280,11 @@ class ToWatchFragment : Fragment(R.layout.fragment_trending) {
     }
 
     private fun render() {
-        if (entries.isEmpty()) {
-            showMessage(getString(R.string.to_watch_empty))
-        } else {
-            progressBar.isVisible = false
-            errorContainer.isVisible = false
-            recyclerView.isVisible = true
-            adapter.submitList(entries.map { it.part })
-        }
+        progressBar.isVisible = false
+        errorContainer.isVisible = false
+        recyclerView.isVisible = true
+        if (entries.isEmpty()) emptyAdapter.show(getString(R.string.to_watch_empty), false) else emptyAdapter.hide()
+        adapter.submitList(entries.map { it.part })
     }
 
     override fun onResume() {
@@ -277,6 +293,44 @@ class ToWatchFragment : Fragment(R.layout.fragment_trending) {
             returnedFromHidden = false
             load()
         }
+    }
+
+    private class MessageAdapter(
+        private val onRetry: () -> Unit,
+    ) : RecyclerView.Adapter<MessageAdapter.ViewHolder>() {
+        private var message: String? = null
+        private var retry = false
+
+        fun show(text: String, withRetry: Boolean) {
+            val had = message != null
+            message = text
+            retry = withRetry
+            if (had) notifyItemChanged(0) else notifyItemInserted(0)
+        }
+
+        fun hide() {
+            if (message == null) return
+            message = null
+            notifyItemRemoved(0)
+        }
+
+        override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): ViewHolder {
+            val view = android.view.LayoutInflater.from(parent.context)
+                .inflate(R.layout.item_to_watch_empty, parent, false)
+            return ViewHolder(view)
+        }
+
+        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+            holder.itemView.findViewById<TextView>(R.id.tv_empty_message).text = message
+            holder.itemView.findViewById<Button>(R.id.btn_retry).apply {
+                isVisible = retry
+                setOnClickListener { onRetry() }
+            }
+        }
+
+        override fun getItemCount(): Int = if (message != null) 1 else 0
+
+        class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView)
     }
 
     private class FooterAdapter(
@@ -300,10 +354,12 @@ class ToWatchFragment : Fragment(R.layout.fragment_trending) {
     }
 
     private fun showMessage(message: String) {
+        entries = emptyList()
+        adapter.submitList(emptyList())
+        emptyAdapter.show(message, true)
         progressBar.isVisible = false
-        errorContainer.isVisible = true
-        recyclerView.isVisible = false
-        errorText.text = message
+        errorContainer.isVisible = false
+        recyclerView.isVisible = true
     }
 
     private fun toast(message: String) {
