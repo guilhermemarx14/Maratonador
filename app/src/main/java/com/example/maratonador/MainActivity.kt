@@ -1,6 +1,7 @@
 package com.example.maratonador
 
 import android.os.Bundle
+import android.widget.LinearLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -11,6 +12,7 @@ import androidx.viewpager2.adapter.FragmentStateAdapter
 import androidx.viewpager2.widget.ViewPager2
 import com.example.maratonador.data.watched.WatchedMoviesStore
 import com.example.maratonador.ui.media.MediaTabsFragment
+import com.example.maratonador.ui.stats.StatsFragment
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 import kotlinx.coroutines.launch
@@ -31,17 +33,42 @@ class MainActivity : AppCompatActivity() {
 
         val viewPager = findViewById<ViewPager2>(R.id.view_pager)
         viewPager.adapter = object : FragmentStateAdapter(this) {
-            override fun getItemCount(): Int = 2
+            override fun getItemCount(): Int = 3
             override fun createFragment(position: Int): Fragment =
-                MediaTabsFragment.newInstance(shows = position == 1)
+                if (position == 2) StatsFragment() else MediaTabsFragment.newInstance(shows = position == 1)
         }
 
         if (savedInstanceState == null) {
             viewPager.setCurrentItem(1, false)
         }
 
-        TabLayoutMediator(findViewById<TabLayout>(R.id.tab_layout), viewPager) { tab, position ->
-            tab.setText(if (position == 0) R.string.tab_movies else R.string.tab_series)
+        val tabLayout = findViewById<TabLayout>(R.id.tab_layout)
+        TabLayoutMediator(tabLayout, viewPager) { tab, position ->
+            when (position) {
+                0 -> tab.setText(R.string.tab_movies)
+                1 -> tab.setText(R.string.tab_series)
+                else -> {
+                    tab.setText(R.string.tab_stats)
+                    tab.contentDescription = getString(R.string.tab_stats_description)
+                }
+            }
         }.attach()
+
+        tabLayout.getTabAt(STATS_POSITION)?.view?.let { statsTab ->
+            val density = resources.displayMetrics.density
+            statsTab.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0f,
+            )
+            val horizontal = (STATS_TAB_PADDING_DP * density).toInt()
+            statsTab.setPadding(horizontal, statsTab.paddingTop, horizontal, statsTab.paddingBottom)
+            statsTab.minimumWidth = 0
+        }
+    }
+
+    private companion object {
+        const val STATS_POSITION = 2
+        const val STATS_TAB_PADDING_DP = 14f
     }
 }

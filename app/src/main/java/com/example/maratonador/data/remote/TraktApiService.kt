@@ -15,6 +15,7 @@ import com.example.maratonador.data.model.TraktSyncRequest
 import com.example.maratonador.data.model.TraktSyncResult
 import com.example.maratonador.data.model.TraktTrendingMovieItem
 import com.example.maratonador.data.model.TraktTrendingShowItem
+import com.example.maratonador.data.model.TraktUserStats
 import com.example.maratonador.data.model.TraktWatchedItem
 import com.example.maratonador.data.model.TraktWatchlistItem
 import retrofit2.http.Body
@@ -59,6 +60,11 @@ interface TraktApiService {
         @Query("extended") extended: String = "full",
         @Query("limit") limit: Int = 50,
     ): List<TraktHistoryEntry>
+
+    @GET("users/me/stats")
+    suspend fun getUserStats(
+        @Header("Authorization") authorization: String,
+    ): TraktUserStats
 
     @GET("users/me/lists")
     suspend fun getMyLists(

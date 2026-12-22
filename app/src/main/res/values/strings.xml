@@ -161,4 +161,20 @@
     <string name="login_button">Sign in with Trakt</string>
     <string name="login_error">Authentication failed: %1$s</string>
     <string name="login_not_configured">TRAKT_CLIENT_ID is not set in local.properties</string>
+    <string name="tab_stats">&#x2139;&#xFE0F;</string>
+    <string name="tab_stats_description">Statistics</string>
+    <string name="stats_sign_in_required">Sign in to Trakt to see your stats</string>
+    <string name="stats_error">Failed to load stats: %1$s</string>
+    <string name="stats_total_time_title">Total time watched</string>
+    <string name="stats_months">months</string>
+    <string name="stats_days">days</string>
+    <string name="stats_hours">hours</string>
+    <string name="stats_total_hours_format">%1$s hours in total</string>
+    <string name="stats_time_watched">Time watched</string>
+    <string name="stats_movies_watched">Movies watched</string>
+    <string name="stats_shows_watched">Shows watched</string>
+    <string name="stats_episodes_watched">Episodes watched</string>
+    <string name="stats_plays">Plays</string>
+    <string name="stats_comments">Comments</string>
+    <string name="stats_duration_format">%1$sd %2$dh %3$dm</string>
 </resources>

@@ -17,9 +17,10 @@ Maratonador is a native Android app for tracking movies and TV shows. It connect
   <img src="docs/screenshots/movie_details.png" width="22%" alt="Movie details" />
   <img src="docs/screenshots/show_details.png" width="22%" alt="Show details" />
   <img src="docs/screenshots/episodes.png" width="22%" alt="Episodes" />
+  <img src="docs/screenshots/stats.png" width="22%" alt="Stats" />
 </p>
 
-_Top: Trending, Watchlist, History, Lists. Bottom: To watch, Movie details, Show details, Episodes._
+_Top: Trending, Watchlist, History, Lists. Bottom: To watch, Movie details, Show details, Episodes, Stats._
 
 ## How it works
 
@@ -43,6 +44,7 @@ _Top: Trending, Watchlist, History, Lists. Bottom: To watch, Movie details, Show
 - Season and episode browser
 - Movie collections, trailers and image gallery
 - Locally hidden titles
+- Stats tab (ℹ️) with total time watched, plays, ratings and community numbers
 
 ## Main technologies
 
