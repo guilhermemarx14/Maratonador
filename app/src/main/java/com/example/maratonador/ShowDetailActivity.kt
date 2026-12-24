@@ -17,6 +17,8 @@ import androidx.lifecycle.lifecycleScope
 import coil.load
 import com.example.maratonador.data.model.TvShow
 import com.example.maratonador.data.remote.TmdbClient
+import com.example.maratonador.data.remote.WatchProviders
+import com.example.maratonador.ui.providers.WatchProvidersSection
 import com.google.android.material.appbar.MaterialToolbar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -87,8 +89,13 @@ class ShowDetailActivity : AppCompatActivity() {
 
         findViewById<ImageView>(R.id.iv_show_backdrop)
             .load(TmdbClient.imageUrl(show.backdropPath ?: show.posterPath, size = "w780")) { crossfade(true) }
-        findViewById<ImageView>(R.id.iv_show_poster)
-            .load(TmdbClient.imageUrl(show.posterPath, size = "w342")) { crossfade(true) }
+        val posterImage = findViewById<ImageView>(R.id.iv_show_poster)
+        posterImage.load(TmdbClient.imageUrl(show.posterPath, size = "w342")) { crossfade(true) }
+        posterImage.contentDescription = getString(R.string.movie_poster_description, show.name)
+        posterImage.setOnClickListener {
+            val url = TmdbClient.imageUrl(show.posterPath, size = ORIGINAL_SIZE) ?: return@setOnClickListener
+            startActivity(FullscreenImageActivity.createIntent(this, url, show.name))
+        }
 
         findViewById<TextView>(R.id.tv_show_title).text = show.name
         findViewById<TextView>(R.id.tv_show_tagline).apply {
@@ -114,12 +121,18 @@ class ShowDetailActivity : AppCompatActivity() {
         findViewById<View>(R.id.btn_episodes).setOnClickListener {
             startActivity(EpisodesActivity.createIntent(this, show.id, show.name))
         }
+
+        val providers = WatchProvidersSection(findViewById(R.id.watch_providers_section)) {
+            startActivity(WatchProvidersActivity.createIntent(this, show.id, true, show.name))
+        }
+        lifecycleScope.launch { providers.bind(WatchProviders.show(show.id)) }
     }
 
     companion object {
         private const val EXTRA_SHOW_ID = "extra_show_id"
         private const val EXTRA_SHOW_NAME = "extra_show_name"
         private const val INVALID_ID = -1
+        private const val ORIGINAL_SIZE = "original"
 
         fun createIntent(context: Context, showId: Int, showName: String): Intent =
             Intent(context, ShowDetailActivity::class.java).apply {

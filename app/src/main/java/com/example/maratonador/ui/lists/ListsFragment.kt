@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
+import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -34,12 +35,15 @@ class ListsFragment : Fragment(R.layout.fragment_lists) {
     private lateinit var errorText: TextView
     private lateinit var recyclerView: RecyclerView
 
-    private val adapter = ListsAdapter { list ->
-        val id = list.ids?.slug ?: list.ids?.trakt?.toString()
-        if (id != null) {
-            startActivity(ListDetailActivity.createIntent(requireContext(), id, list.name))
-        }
-    }
+    private val adapter = ListsAdapter(
+        onListClick = { list ->
+            val id = list.ids?.slug ?: list.ids?.trakt?.toString()
+            if (id != null) {
+                startActivity(ListDetailActivity.createIntent(requireContext(), id, list.name))
+            }
+        },
+        onMenuClick = { list, anchor -> showListMenu(list, anchor) },
+    )
     private val auth by lazy { TraktAuthRepository(requireContext().applicationContext) }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -106,6 +110,51 @@ class ListsFragment : Fragment(R.layout.fragment_lists) {
         NewListDialog.show(requireContext(), viewLifecycleOwner.lifecycleScope) { load(silent = true) }
     }
 
+    private fun showListMenu(list: TraktList, anchor: View) {
+        PopupMenu(requireContext(), anchor).apply {
+            menu.add(0, MENU_DELETE, 0, R.string.menu_delete_list)
+            setOnMenuItemClickListener { item ->
+                if (item.itemId == MENU_DELETE) confirmDelete(list)
+                true
+            }
+            show()
+        }
+    }
+
+    private fun confirmDelete(list: TraktList) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.list_delete_title)
+            .setMessage(getString(R.string.list_delete_message, list.name))
+            .setNegativeButton(R.string.lists_cancel, null)
+            .setPositiveButton(R.string.list_delete_confirm) { _, _ -> deleteList(list) }
+            .show()
+    }
+
+    private fun deleteList(list: TraktList) {
+        val id = list.ids?.trakt?.toString() ?: list.ids?.slug
+        if (id == null) {
+            toast(getString(R.string.action_failed, "missing list id"))
+            return
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val token = auth.validAccessToken()
+            if (token == null) {
+                toast(getString(R.string.action_sign_in_required))
+                return@launch
+            }
+            try {
+                TraktClient.api.deleteList("Bearer $token", id)
+                toast(getString(R.string.list_deleted))
+                val remaining = adapter.currentList.filterNot { it === list }
+                if (remaining.isEmpty()) showMessage(getString(R.string.lists_empty)) else adapter.submitList(remaining)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                toast(getString(R.string.action_failed, error.localizedMessage ?: error.javaClass.simpleName))
+            }
+        }
+    }
+
     private fun toast(message: String) {
         Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
     }
@@ -122,5 +171,9 @@ class ListsFragment : Fragment(R.layout.fragment_lists) {
         errorContainer.isVisible = true
         recyclerView.isVisible = false
         errorText.text = message
+    }
+
+    private companion object {
+        const val MENU_DELETE = 1
     }
 }

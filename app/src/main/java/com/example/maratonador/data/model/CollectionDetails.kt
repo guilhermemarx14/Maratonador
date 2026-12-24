@@ -29,6 +29,8 @@ data class CollectionPart(
     val mediaType: String = "movie",
     val watchedCount: Int? = null,
     val totalCount: Int? = null,
+    val footnote: String? = null,
+    val providerLogos: List<String>? = null,
 ) {
     val isShow: Boolean get() = mediaType == "show"
 }

@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.maratonador.DroppedActivity
 import com.example.maratonador.HiddenProgressActivity
 import com.example.maratonador.R
+import com.example.maratonador.UpcomingActivity
 import com.example.maratonador.ShowDetailActivity
 import com.example.maratonador.data.auth.TraktAuthRepository
 import com.example.maratonador.data.hidden.DroppedShowsStore
@@ -32,8 +33,11 @@ import com.example.maratonador.data.model.TraktSyncRequest
 import com.example.maratonador.data.model.TraktWatchlistItem
 import com.example.maratonador.data.model.toNextEpisodePart
 import com.example.maratonador.data.remote.TraktClient
+import com.example.maratonador.data.remote.UpcomingLoader
+import com.example.maratonador.data.remote.WatchProviders
 import com.example.maratonador.ui.media.MediaListAdapter
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -57,14 +61,25 @@ class ToWatchFragment : Fragment(R.layout.fragment_trending) {
 
     private var entries: List<Entry> = emptyList()
     private var returnedFromHidden = false
+    private val logosById = mutableMapOf<Int, List<String>>()
+    private var providersJob: Job? = null
 
     private val auth by lazy { TraktAuthRepository(requireContext().applicationContext) }
+
+    private val upcomingAdapter = UpcomingHeaderAdapter(
+        onSeeAll = { startActivity(UpcomingActivity.createIntent(requireContext())) },
+    ) { item ->
+        startActivity(ShowDetailActivity.createIntent(requireContext(), item.showTmdbId, item.title))
+    }
+
+    private val summaryAdapter = SummaryAdapter()
 
     private val emptyAdapter = MessageAdapter { load() }
 
     private val adapter: MediaListAdapter = MediaListAdapter(
         onMenuClick = { part, anchor -> showMenu(part, anchor) },
         menuOnShows = true,
+        providersAtBottom = true,
     ) { part ->
         startActivity(ShowDetailActivity.createIntent(requireContext(), part.id, part.title))
     }
@@ -78,6 +93,8 @@ class ToWatchFragment : Fragment(R.layout.fragment_trending) {
 
         recyclerView.layoutManager = LinearLayoutManager(requireContext())
         recyclerView.adapter = ConcatAdapter(
+            upcomingAdapter,
+            summaryAdapter,
             emptyAdapter,
             adapter,
             FooterAdapter(
@@ -107,10 +124,12 @@ class ToWatchFragment : Fragment(R.layout.fragment_trending) {
                 showMessage(getString(R.string.to_watch_sign_in_required))
                 return@launch
             }
+            loadUpcoming("Bearer $token")
             runCatching { fetchNextEpisodes("Bearer $token") }
                 .onSuccess { result ->
                     entries = result
                     render()
+                    loadProviders()
                 }
                 .onFailure { throwable ->
                     if (throwable is CancellationException) throw throwable
@@ -121,6 +140,19 @@ class ToWatchFragment : Fragment(R.layout.fragment_trending) {
                         ),
                     )
                 }
+        }
+    }
+
+    private fun loadUpcoming(bearer: String) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val upcoming = try {
+                UpcomingLoader.load(bearer, onePerShow = true)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                emptyList()
+            }
+            upcomingAdapter.submit(upcoming)
         }
     }
 
@@ -178,6 +210,64 @@ class ToWatchFragment : Fragment(R.layout.fragment_trending) {
         val episode = progress.nextEpisode ?: return null
         val (part, showTraktId) = show.toNextEpisodePart(episode, progress) ?: return null
         return Entry(part, showTraktId, show, episode)
+    }
+
+    private fun Entry.episodesLeft(): Int =
+        ((part.totalCount ?: 0) - (part.watchedCount ?: 0)).coerceAtLeast(0)
+
+    private fun Entry.withFootnote(): CollectionPart {
+        val left = episodesLeft()
+        val footnote = if (left > 0) resources.getQuantityString(R.plurals.to_watch_episodes_left, left, left) else null
+        return part.copy(footnote = footnote, providerLogos = logosById[part.id])
+    }
+
+    private fun loadProviders() {
+        providersJob?.cancel()
+        val ids = entries.map { it.part.id }.filter { it !in logosById }
+        if (ids.isEmpty()) return
+        providersJob = viewLifecycleOwner.lifecycleScope.launch {
+            val semaphore = Semaphore(MAX_PARALLEL_REQUESTS)
+            coroutineScope {
+                ids.map { id ->
+                    async {
+                        val info = semaphore.withPermit { WatchProviders.show(id) }
+                        logosById[id] = info?.previewLogos().orEmpty()
+                    }
+                }.awaitAll()
+            }
+            render()
+        }
+    }
+
+    private fun updateSummary() {
+        val totalLeft = entries.sumOf { it.episodesLeft() }
+        if (totalLeft <= 0) {
+            summaryAdapter.set(null)
+            return
+        }
+        val totalMinutes = entries.sumOf { entry ->
+            val runtime = entry.show.runtime?.takeIf { it > 0 } ?: return@sumOf 0L
+            entry.episodesLeft().toLong() * runtime
+        }
+        val episodes = resources.getQuantityString(R.plurals.to_watch_episodes_left, totalLeft, totalLeft)
+        summaryAdapter.set(
+            if (totalMinutes > 0) {
+                getString(R.string.to_watch_left_with_time, episodes, formatDuration(totalMinutes))
+            } else {
+                episodes
+            },
+        )
+    }
+
+    private fun formatDuration(totalMinutes: Long): String {
+        val days = totalMinutes / (60 * 24)
+        val hours = totalMinutes / 60 % 24
+        val minutes = totalMinutes % 60
+        return buildString {
+            if (days > 0) append(days).append("d ")
+            if (hours > 0 || days > 0) append(hours).append("h ")
+            if (days == 0L) append(minutes).append("m")
+        }.trim()
     }
 
     private fun showMenu(part: CollectionPart, anchor: View) {
@@ -284,7 +374,8 @@ class ToWatchFragment : Fragment(R.layout.fragment_trending) {
         errorContainer.isVisible = false
         recyclerView.isVisible = true
         if (entries.isEmpty()) emptyAdapter.show(getString(R.string.to_watch_empty), false) else emptyAdapter.hide()
-        adapter.submitList(entries.map { it.part })
+        adapter.submitList(entries.map { it.withFootnote() })
+        updateSummary()
     }
 
     override fun onResume() {
@@ -333,6 +424,34 @@ class ToWatchFragment : Fragment(R.layout.fragment_trending) {
         class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView)
     }
 
+    private class SummaryAdapter : RecyclerView.Adapter<SummaryAdapter.ViewHolder>() {
+        private var text: String? = null
+
+        fun set(value: String?) {
+            val had = text != null
+            text = value
+            when {
+                had && value == null -> notifyItemRemoved(0)
+                !had && value != null -> notifyItemInserted(0)
+                value != null -> notifyItemChanged(0)
+            }
+        }
+
+        override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): ViewHolder {
+            val view = android.view.LayoutInflater.from(parent.context)
+                .inflate(R.layout.item_to_watch_summary, parent, false)
+            return ViewHolder(view as TextView)
+        }
+
+        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+            holder.textView.text = text
+        }
+
+        override fun getItemCount(): Int = if (text != null) 1 else 0
+
+        class ViewHolder(val textView: TextView) : RecyclerView.ViewHolder(textView)
+    }
+
     private class FooterAdapter(
         private val onHiddenClick: () -> Unit,
         private val onDroppedClick: () -> Unit,
@@ -356,6 +475,7 @@ class ToWatchFragment : Fragment(R.layout.fragment_trending) {
     private fun showMessage(message: String) {
         entries = emptyList()
         adapter.submitList(emptyList())
+        summaryAdapter.set(null)
         emptyAdapter.show(message, true)
         progressBar.isVisible = false
         errorContainer.isVisible = false

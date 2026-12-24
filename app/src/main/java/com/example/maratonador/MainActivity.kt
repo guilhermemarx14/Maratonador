@@ -32,6 +32,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch { WatchedMoviesStore.refresh(this@MainActivity) }
 
         val viewPager = findViewById<ViewPager2>(R.id.view_pager)
+        viewPager.isUserInputEnabled = false
         viewPager.adapter = object : FragmentStateAdapter(this) {
             override fun getItemCount(): Int = 3
             override fun createFragment(position: Int): Fragment =

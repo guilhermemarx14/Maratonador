@@ -179,6 +179,8 @@
                 android:paddingHorizontal="20dp"
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 tools:text="Synopsis of the show." />
+
+            <include layout="@layout/section_watch_providers" />
         </LinearLayout>
     </ScrollView>
 

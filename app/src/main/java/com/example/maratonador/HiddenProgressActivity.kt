@@ -20,13 +20,22 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.maratonador.data.auth.TraktAuthRepository
 import com.example.maratonador.data.model.CollectionPart
 import com.example.maratonador.data.model.ShowProgressLoader
+import com.example.maratonador.data.model.toSyncRequest
+import com.example.maratonador.data.remote.TraktClient
+import com.example.maratonador.data.remote.WatchProviders
 import com.example.maratonador.data.hidden.HiddenShowsStore
 import com.example.maratonador.data.hidden.sync
 import com.example.maratonador.data.hidden.push
 import com.example.maratonador.ui.media.MediaListAdapter
 import com.google.android.material.appbar.MaterialToolbar
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 class HiddenProgressActivity : AppCompatActivity() {
 
@@ -36,12 +45,15 @@ class HiddenProgressActivity : AppCompatActivity() {
     private lateinit var recyclerView: RecyclerView
 
     private var items: List<CollectionPart> = emptyList()
+    private val logosById = mutableMapOf<Int, List<String>>()
+    private var providersJob: Job? = null
 
     private val auth by lazy { TraktAuthRepository(applicationContext) }
 
     private val adapter = MediaListAdapter(
         onMenuClick = { part, anchor -> showMenu(part, anchor) },
         menuOnShows = true,
+        providersAtBottom = true,
     ) { part ->
         startActivity(ShowDetailActivity.createIntent(this, part.id, part.title))
     }
@@ -116,6 +128,24 @@ class HiddenProgressActivity : AppCompatActivity() {
         }
     }
 
+    private fun loadProviders() {
+        val ids = items.map { it.id }.filter { it !in logosById }
+        if (ids.isEmpty()) return
+        providersJob?.cancel()
+        providersJob = lifecycleScope.launch {
+            val semaphore = Semaphore(MAX_PARALLEL_REQUESTS)
+            coroutineScope {
+                ids.map { id ->
+                    async {
+                        val info = semaphore.withPermit { WatchProviders.show(id) }
+                        logosById[id] = info?.previewLogos().orEmpty()
+                    }
+                }.awaitAll()
+            }
+            adapter.submitList(items.map { it.copy(providerLogos = logosById[it.id]) })
+        }
+    }
+
     private fun render() {
         if (items.isEmpty()) {
             showMessage(getString(R.string.hidden_progress_empty))
@@ -123,7 +153,8 @@ class HiddenProgressActivity : AppCompatActivity() {
             progressBar.isVisible = false
             errorContainer.isVisible = false
             recyclerView.isVisible = true
-            adapter.submitList(items)
+            adapter.submitList(items.map { it.copy(providerLogos = logosById[it.id]) })
+            loadProviders()
         }
     }
 
@@ -145,8 +176,15 @@ class HiddenProgressActivity : AppCompatActivity() {
         toast(getString(R.string.action_unhidden_progress))
         lifecycleScope.launch {
             val token = auth.validAccessToken() ?: return@launch
+            val bearer = "Bearer $token"
             try {
-                HiddenShowsStore.push("Bearer $token")
+                HiddenShowsStore.push(bearer)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+            }
+            try {
+                TraktClient.api.addToWatchlist(bearer, part.toSyncRequest())
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -166,6 +204,8 @@ class HiddenProgressActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val MAX_PARALLEL_REQUESTS = 6
+
         fun createIntent(context: Context): Intent = Intent(context, HiddenProgressActivity::class.java)
     }
 }

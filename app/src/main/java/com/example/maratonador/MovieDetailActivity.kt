@@ -27,6 +27,8 @@ import com.example.maratonador.ui.timeline.TimelinePreviewAdapter
 import com.example.maratonador.data.model.TraktMovieDetail
 import com.example.maratonador.data.model.TraktMovieStats
 import com.example.maratonador.data.remote.TmdbClient
+import com.example.maratonador.data.remote.WatchProviders
+import com.example.maratonador.ui.providers.WatchProvidersSection
 import com.example.maratonador.data.remote.TraktClient
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.card.MaterialCardView
@@ -354,6 +356,14 @@ class MovieDetailActivity : AppCompatActivity() {
         bindStats(trakt?.stats)
         bindGallery(movie.title, movie.images?.backdrops.orEmpty())
         bindCollection(movie.belongsToCollection)
+        bindWatchProviders(movie.id, movie.title)
+    }
+
+    private fun bindWatchProviders(movieId: Int, title: String) {
+        val section = WatchProvidersSection(findViewById(R.id.watch_providers_section)) {
+            startActivity(WatchProvidersActivity.createIntent(this, movieId, false, title))
+        }
+        lifecycleScope.launch { section.bind(WatchProviders.movie(movieId)) }
     }
 
     private fun bindRating(movie: Movie, detail: TraktMovieDetail?) {

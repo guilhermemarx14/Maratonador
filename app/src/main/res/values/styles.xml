@@ -7,4 +7,9 @@
     <style name="TextAppearance.Maratonador.SubTab" parent="TextAppearance.Design.Tab">
         <item name="android:textSize">12sp</item>
     </style>
+
+    <style name="ShapeAppearanceOverlay.Maratonador.Circle" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
 </resources>

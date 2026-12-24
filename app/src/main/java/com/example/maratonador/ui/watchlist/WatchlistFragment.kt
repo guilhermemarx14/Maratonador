@@ -29,6 +29,7 @@ import com.example.maratonador.data.model.CollectionPart
 import com.example.maratonador.data.model.toCollectionPart
 import com.example.maratonador.data.model.toShowPart
 import com.example.maratonador.data.remote.TraktClient
+import com.example.maratonador.data.remote.WatchProviders
 import com.example.maratonador.ui.media.MediaListAdapter
 import com.example.maratonador.ui.media.MediaActionsController
 import com.google.android.material.button.MaterialButton
@@ -36,8 +37,14 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.util.Locale
 
 class WatchlistFragment : Fragment(R.layout.fragment_watchlist) {
@@ -73,6 +80,8 @@ class WatchlistFragment : Fragment(R.layout.fragment_watchlist) {
     private val traktIds = mutableMapOf<Int, Int?>()
     private var allMovies: List<CollectionPart> = emptyList()
     private var loaded = false
+    private val logosById = mutableMapOf<Int, List<String>>()
+    private var providersJob: Job? = null
 
     private val actions: MediaActionsController by lazy {
         MediaActionsController(
@@ -97,6 +106,9 @@ class WatchlistFragment : Fragment(R.layout.fragment_watchlist) {
 
     private val adapter: MediaListAdapter = MediaListAdapter(
         onMenuClick = { part, anchor -> actions.show(anchor, part) },
+        providersAtBottom = true,
+        reserveProviderSpace = true,
+        maxOverviewLines = 1,
     ) { part ->
         if (part.isShow) {
             startActivity(ShowDetailActivity.createIntent(requireContext(), part.id, part.title))
@@ -173,6 +185,7 @@ class WatchlistFragment : Fragment(R.layout.fragment_watchlist) {
                 actions.watchlistTmdbIds.clear()
                 actions.watchlistTmdbIds.addAll(allMovies.map { it.id })
                 applyFilter()
+                loadProviders(allMovies.map { it.id })
             }.onFailure { throwable ->
                 showMessage(
                     getString(
@@ -182,6 +195,32 @@ class WatchlistFragment : Fragment(R.layout.fragment_watchlist) {
                 )
             }
         }
+    }
+
+    private fun loadProviders(ids: List<Int>) {
+        providersJob?.cancel()
+        logosById.clear()
+        providersJob = viewLifecycleOwner.lifecycleScope.launch {
+            val semaphore = Semaphore(MAX_PARALLEL_REQUESTS)
+            var pending = 0
+            coroutineScope {
+                ids.map { id ->
+                    async {
+                        val info = semaphore.withPermit {
+                            if (isShows) WatchProviders.show(id) else WatchProviders.movie(id)
+                        }
+                        logosById[id] = info?.previewLogos().orEmpty()
+                        if (++pending % RENDER_EVERY == 0) applyFilter()
+                    }
+                }.awaitAll()
+            }
+            applyFilter()
+        }
+    }
+
+    private fun CollectionPart.withProviders(): CollectionPart {
+        val logos = logosById[id] ?: return this
+        return copy(providerLogos = logos.takeIf { it.isNotEmpty() })
     }
 
     private fun sortMovies(movies: List<CollectionPart>): List<CollectionPart> = when (order) {
@@ -286,7 +325,7 @@ class WatchlistFragment : Fragment(R.layout.fragment_watchlist) {
         recyclerView.isVisible = true
         val scrollToTop = scrollToTopOnNextSubmit
         scrollToTopOnNextSubmit = false
-        adapter.submitList(movies) {
+        adapter.submitList(movies.map { it.withProviders() }) {
             if (scrollToTop) {
                 (recyclerView.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(0, 0)
             }
@@ -308,6 +347,8 @@ class WatchlistFragment : Fragment(R.layout.fragment_watchlist) {
         }
 
         private const val ORDER_GROUP = 1
+        private const val MAX_PARALLEL_REQUESTS = 6
+        private const val RENDER_EVERY = 8
         private const val PREFS_NAME = "watchlist_prefs"
         private const val PREFS_NAME_SHOWS = "watchlist_shows_prefs"
         private const val KEY_ORDER = "order"

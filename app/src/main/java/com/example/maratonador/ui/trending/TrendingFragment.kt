@@ -17,9 +17,16 @@ import com.example.maratonador.data.model.CollectionPart
 import com.example.maratonador.data.model.TrendingMediaUi
 import com.example.maratonador.data.model.toUi
 import com.example.maratonador.data.remote.TraktClient
+import com.example.maratonador.data.remote.WatchProviders
 import com.example.maratonador.data.watched.WatchedMoviesStore
 import com.example.maratonador.ui.media.MediaActionsController
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 class TrendingFragment : Fragment(R.layout.fragment_trending) {
 
@@ -30,6 +37,10 @@ class TrendingFragment : Fragment(R.layout.fragment_trending) {
     private lateinit var errorContainer: View
     private lateinit var errorText: TextView
     private lateinit var recyclerView: RecyclerView
+
+    private val logosById = mutableMapOf<Int, List<String>>()
+    private var currentItems: List<TrendingMediaUi> = emptyList()
+    private var providersJob: Job? = null
 
     private val actions: MediaActionsController by lazy {
         MediaActionsController(requireContext(), viewLifecycleOwner.lifecycleScope, shows = isSeries)
@@ -108,7 +119,32 @@ class TrendingFragment : Fragment(R.layout.fragment_trending) {
         progressBar.isVisible = false
         errorContainer.isVisible = false
         recyclerView.isVisible = true
-        adapter.submitList(items)
+        currentItems = items
+        adapter.submitList(items.withLogos())
+        loadProviders(items)
+    }
+
+    private fun List<TrendingMediaUi>.withLogos(): List<TrendingMediaUi> =
+        map { it.copy(providerLogos = logosById[it.tmdbId]?.takeIf { logos -> logos.isNotEmpty() }) }
+
+    private fun loadProviders(items: List<TrendingMediaUi>) {
+        val missing = items.map { it.tmdbId }.filter { it !in logosById }
+        if (missing.isEmpty()) return
+        providersJob?.cancel()
+        providersJob = viewLifecycleOwner.lifecycleScope.launch {
+            val semaphore = Semaphore(MAX_PARALLEL_REQUESTS)
+            coroutineScope {
+                missing.map { id ->
+                    async {
+                        val info = semaphore.withPermit {
+                            if (isSeries) WatchProviders.show(id) else WatchProviders.movie(id)
+                        }
+                        logosById[id] = info?.previewLogos().orEmpty()
+                    }
+                }.awaitAll()
+            }
+            adapter.submitList(currentItems.withLogos())
+        }
     }
 
     private fun showError(message: String) {
@@ -124,6 +160,7 @@ class TrendingFragment : Fragment(R.layout.fragment_trending) {
     companion object {
         private const val ARG_IS_SERIES = "is_series"
         private const val GRID_SPAN_COUNT = 2
+        private const val MAX_PARALLEL_REQUESTS = 6
 
         fun newInstance(isSeries: Boolean) = TrendingFragment().apply {
             arguments = Bundle().apply { putBoolean(ARG_IS_SERIES, isSeries) }

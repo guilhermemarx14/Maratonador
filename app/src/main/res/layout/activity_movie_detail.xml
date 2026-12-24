@@ -208,6 +208,8 @@
                 android:textAppearance="?attr/textAppearanceBodyLarge"
                 tools:text="A ticking-time-bomb insomniac and a slippery soap salesman..." />
 
+            <include layout="@layout/section_watch_providers" />
+
             <LinearLayout
                 android:id="@+id/stats_section"
                 android:layout_width="match_parent"

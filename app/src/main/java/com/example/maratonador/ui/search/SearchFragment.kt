@@ -21,14 +21,20 @@ import com.example.maratonador.data.model.TrendingMediaUi
 import com.example.maratonador.data.model.toShowUi
 import com.example.maratonador.data.model.toUi
 import com.example.maratonador.data.remote.TraktClient
+import com.example.maratonador.data.remote.WatchProviders
 import com.example.maratonador.data.watched.WatchedMoviesStore
 import com.example.maratonador.ui.media.MediaActionsController
 import com.example.maratonador.ui.trending.TrendingMediaAdapter
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 class SearchFragment : Fragment(R.layout.fragment_search) {
 
@@ -42,6 +48,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
     private lateinit var searchInput: TextInputEditText
 
     private var searchJob: Job? = null
+    private var providersJob: Job? = null
+    private val logosById = mutableMapOf<Int, List<String>>()
+    private var currentResults: List<TrendingMediaUi> = emptyList()
 
     private val actions: MediaActionsController by lazy {
         MediaActionsController(requireContext(), viewLifecycleOwner.lifecycleScope, shows = isShows)
@@ -109,7 +118,9 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
 
     private fun onQueryChanged(query: String) {
         searchJob?.cancel()
+        providersJob?.cancel()
         if (query.isEmpty()) {
+            currentResults = emptyList()
             adapter.submitList(emptyList())
             showPrompt()
             return
@@ -149,7 +160,31 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
         progressBar.isVisible = false
         errorContainer.isVisible = false
         recyclerView.isVisible = true
-        adapter.submitList(results) { recyclerView.scrollToPosition(0) }
+        currentResults = results
+        adapter.submitList(results.withLogos()) { recyclerView.scrollToPosition(0) }
+        loadProviders(results)
+    }
+
+    private fun List<TrendingMediaUi>.withLogos(): List<TrendingMediaUi> =
+        map { it.copy(providerLogos = logosById[it.tmdbId]?.takeIf { logos -> logos.isNotEmpty() }) }
+
+    private fun loadProviders(results: List<TrendingMediaUi>) {
+        val missing = results.map { it.tmdbId }.filter { it !in logosById }
+        if (missing.isEmpty()) return
+        providersJob = viewLifecycleOwner.lifecycleScope.launch {
+            val semaphore = Semaphore(MAX_PARALLEL_REQUESTS)
+            coroutineScope {
+                missing.map { id ->
+                    async {
+                        val info = semaphore.withPermit {
+                            if (isShows) WatchProviders.show(id) else WatchProviders.movie(id)
+                        }
+                        logosById[id] = info?.previewLogos().orEmpty()
+                    }
+                }.awaitAll()
+            }
+            adapter.submitList(currentResults.withLogos())
+        }
     }
 
     private fun showPrompt() {
@@ -165,6 +200,7 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
 
     override fun onDestroyView() {
         searchJob?.cancel()
+        providersJob?.cancel()
         super.onDestroyView()
     }
 
@@ -177,5 +213,6 @@ class SearchFragment : Fragment(R.layout.fragment_search) {
 
         private const val GRID_SPAN_COUNT = 2
         private const val SEARCH_DEBOUNCE_MS = 400L
+        private const val MAX_PARALLEL_REQUESTS = 6
     }
 }

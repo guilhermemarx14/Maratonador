@@ -213,6 +213,7 @@ class EpisodesActivity : AppCompatActivity() {
                 val response = TraktClient.api.addToHistoryWithResult("Bearer $token", body)
                 val added = response.added?.episodes ?: 0
                 if (added > 0) {
+                    addShowToWatchlist("Bearer $token")
                     toast(getString(successMessage))
                 } else {
                     toast(getString(R.string.action_failed, getString(R.string.action_nothing_added)))
@@ -222,6 +223,18 @@ class EpisodesActivity : AppCompatActivity() {
             } catch (error: Exception) {
                 toast(getString(R.string.action_failed, error.localizedMessage ?: error.javaClass.simpleName))
             }
+        }
+    }
+
+    private suspend fun addShowToWatchlist(bearer: String) {
+        try {
+            TraktClient.api.addToWatchlist(
+                bearer,
+                TraktSyncRequest(shows = listOf(TraktSyncItem(TraktSyncIds(tmdb = showId)))),
+            )
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
         }
     }
 

@@ -47,6 +47,14 @@
             android:exported="false" />
         <activity
             android:screenOrientation="portrait"
+            android:name=".WatchProvidersActivity"
+            android:exported="false" />
+        <activity
+            android:screenOrientation="portrait"
+            android:name=".UpcomingActivity"
+            android:exported="false" />
+        <activity
+            android:screenOrientation="portrait"
             android:name=".DroppedActivity"
             android:exported="false" />
         <activity

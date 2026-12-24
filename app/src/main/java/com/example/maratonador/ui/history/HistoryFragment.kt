@@ -19,10 +19,17 @@ import com.example.maratonador.data.model.CollectionPart
 import com.example.maratonador.data.model.TraktHistoryEntry
 import com.example.maratonador.data.model.toHistoryPart
 import com.example.maratonador.data.remote.TraktClient
+import com.example.maratonador.data.remote.WatchProviders
 import com.example.maratonador.data.watched.WatchedMoviesStore
 import com.example.maratonador.ui.media.MediaListAdapter
 import com.example.maratonador.ui.media.MediaActionsController
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -49,9 +56,14 @@ class HistoryFragment : Fragment(R.layout.fragment_trending) {
     }
 
     private val concatAdapter = ConcatAdapter()
+    private val dayAdapters = mutableListOf<Pair<List<CollectionPart>, MediaListAdapter>>()
+    private val logosById = mutableMapOf<Int, List<String>>()
+    private var providersJob: Job? = null
 
     private fun newDayAdapter(): MediaListAdapter = MediaListAdapter(
         dimWatched = false,
+        providersAtBottom = true,
+        reserveProviderSpace = true,
         onMenuClick = { part, anchor -> actions.show(anchor, part) },
     ) { part ->
         if (part.isShow) {
@@ -158,13 +170,42 @@ class HistoryFragment : Fragment(R.layout.fragment_trending) {
 
     private fun showDays(days: List<Day>) {
         concatAdapter.adapters.toList().forEach { concatAdapter.removeAdapter(it) }
+        dayAdapters.clear()
         for (day in days) {
+            val parts = day.movies.map { entry -> entry.first }
+            val dayAdapter = newDayAdapter()
+            dayAdapter.submitList(parts.withLogos())
+            dayAdapters += parts to dayAdapter
             concatAdapter.addAdapter(HistoryHeaderAdapter(dayTitle(day.date)))
-            concatAdapter.addAdapter(newDayAdapter().also { it.submitList(day.movies.map { entry -> entry.first }) })
+            concatAdapter.addAdapter(dayAdapter)
         }
+        loadProviders(days.flatMap { day -> day.movies.map { it.first.id } }.distinct())
         progressBar.isVisible = false
         errorContainer.isVisible = false
         recyclerView.isVisible = true
+    }
+
+    private fun List<CollectionPart>.withLogos(): List<CollectionPart> =
+        map { it.copy(providerLogos = logosById[it.id]) }
+
+    private fun loadProviders(ids: List<Int>) {
+        val missing = ids.filter { it !in logosById }
+        if (missing.isEmpty()) return
+        providersJob?.cancel()
+        providersJob = viewLifecycleOwner.lifecycleScope.launch {
+            val semaphore = Semaphore(MAX_PARALLEL_REQUESTS)
+            coroutineScope {
+                missing.map { id ->
+                    async {
+                        val info = semaphore.withPermit {
+                            if (isShows) WatchProviders.show(id) else WatchProviders.movie(id)
+                        }
+                        logosById[id] = info?.previewLogos().orEmpty()
+                    }
+                }.awaitAll()
+            }
+            dayAdapters.forEach { (parts, adapter) -> adapter.submitList(parts.withLogos()) }
+        }
     }
 
     private fun showMessage(message: String) {
@@ -176,6 +217,7 @@ class HistoryFragment : Fragment(R.layout.fragment_trending) {
 
     companion object {
         private const val ARG_SHOWS = "shows"
+        private const val MAX_PARALLEL_REQUESTS = 6
 
         fun newInstance(shows: Boolean) = HistoryFragment().apply {
             arguments = Bundle().apply { putBoolean(ARG_SHOWS, shows) }

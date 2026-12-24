@@ -77,6 +77,10 @@ data class TraktMedia(
     val ids: TraktMediaIds?,
     @SerializedName("images")
     val images: TraktImages?,
+    @SerializedName("network")
+    val network: String? = null,
+    @SerializedName("runtime")
+    val runtime: Int? = null,
 )
 
 data class TraktMediaIds(
@@ -102,6 +106,7 @@ data class TrendingMediaUi(
     val year: Int?,
     val rating: Double?,
     val posterUrl: String?,
+    val providerLogos: List<String>? = null,
 )
 
 fun TraktTrendingMovieItem.toUi(): TrendingMediaUi? = movie.toTrendingUi()
@@ -363,4 +368,71 @@ fun TraktMedia.toNextEpisodePart(
         totalCount = progress?.aired,
     )
     return part to ui.traktId
+}
+
+data class TraktCalendarItem(
+    @SerializedName("first_aired")
+    val firstAired: String? = null,
+    @SerializedName("episode")
+    val episode: TraktEpisodeInfo? = null,
+    @SerializedName("show")
+    val show: TraktMedia? = null,
+)
+
+data class TraktAnticipatedShowItem(
+    @SerializedName("list_count")
+    val listCount: Int = 0,
+    @SerializedName("show")
+    val show: TraktMedia? = null,
+)
+
+fun TraktAnticipatedShowItem.toUpcomingEpisode(): UpcomingEpisode? {
+    val source = show ?: return null
+    val ui = source.toTrendingUi() ?: return null
+    val airDate = source.firstAired
+        ?.let { runCatching { java.time.Instant.parse(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() }.getOrNull() }
+        ?: return null
+    return UpcomingEpisode(
+        showTmdbId = ui.tmdbId,
+        showTraktId = ui.traktId,
+        title = ui.title,
+        posterUrl = ui.posterUrl,
+        episodeLabel = "",
+        airDate = airDate,
+        network = source.network?.takeIf { it.isNotBlank() },
+    )
+}
+
+data class UpcomingEpisode(
+    val showTmdbId: Int,
+    val showTraktId: Int?,
+    val title: String,
+    val posterUrl: String?,
+    val episodeLabel: String,
+    val episodeTitle: String? = null,
+    val airDate: LocalDate,
+    val airTime: java.time.LocalTime? = null,
+    val network: String? = null,
+)
+
+fun TraktCalendarItem.toUpcomingEpisode(): UpcomingEpisode? {
+    val source = show ?: return null
+    val ui = source.toTrendingUi() ?: return null
+    val airDateTime = firstAired
+        ?.let { runCatching { java.time.Instant.parse(it).atZone(java.time.ZoneId.systemDefault()) }.getOrNull() }
+        ?: return null
+    val season = episode?.season
+    val number = episode?.number
+    val label = if (season != null && number != null) "S%02dE%02d".format(season, number) else ""
+    return UpcomingEpisode(
+        showTmdbId = ui.tmdbId,
+        showTraktId = ui.traktId,
+        title = ui.title,
+        posterUrl = ui.posterUrl,
+        episodeLabel = label,
+        episodeTitle = episode?.title?.takeIf { it.isNotBlank() },
+        airDate = airDateTime.toLocalDate(),
+        airTime = airDateTime.toLocalTime().withSecond(0).withNano(0),
+        network = source.network?.takeIf { it.isNotBlank() },
+    )
 }

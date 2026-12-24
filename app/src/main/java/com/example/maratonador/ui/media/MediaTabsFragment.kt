@@ -28,6 +28,7 @@ class MediaTabsFragment : Fragment(R.layout.fragment_media_tabs) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val viewPager = view.findViewById<ViewPager2>(R.id.sub_view_pager)
+        viewPager.isUserInputEnabled = false
         viewPager.adapter = object : FragmentStateAdapter(childFragmentManager, viewLifecycleOwner.lifecycle) {
             override fun getItemCount(): Int = if (isShows) SHOW_TABS.size else SUB_TABS.size
             override fun createFragment(position: Int): Fragment =

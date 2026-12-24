@@ -13,12 +13,13 @@ import com.example.maratonador.data.model.TraktList
 
 class ListsAdapter(
     private val onListClick: (TraktList) -> Unit,
+    private val onMenuClick: (TraktList, View) -> Unit,
 ) : ListAdapter<TraktList, ListsAdapter.ViewHolder>(DiffCallback) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val view = LayoutInflater.from(parent.context)
             .inflate(R.layout.item_trakt_list, parent, false)
-        return ViewHolder(view, onListClick)
+        return ViewHolder(view, onListClick, onMenuClick)
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
@@ -28,7 +29,9 @@ class ListsAdapter(
     class ViewHolder(
         itemView: View,
         private val onListClick: (TraktList) -> Unit,
+        private val onMenuClick: (TraktList, View) -> Unit,
     ) : RecyclerView.ViewHolder(itemView) {
+        private val optionsButton: View = itemView.findViewById(R.id.btn_list_options)
         private val nameText: TextView = itemView.findViewById(R.id.tv_list_name)
         private val descriptionText: TextView = itemView.findViewById(R.id.tv_list_description)
         private val countText: TextView = itemView.findViewById(R.id.tv_list_count)
@@ -36,6 +39,7 @@ class ListsAdapter(
         fun bind(list: TraktList) {
             nameText.text = list.name
             itemView.setOnClickListener { onListClick(list) }
+            optionsButton.setOnClickListener { onMenuClick(list, optionsButton) }
             descriptionText.text = list.description
             descriptionText.isVisible = !list.description.isNullOrBlank()
             countText.text = itemView.resources.getQuantityString(

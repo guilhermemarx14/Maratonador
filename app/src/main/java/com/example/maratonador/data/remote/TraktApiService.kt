@@ -1,5 +1,7 @@
 package com.example.maratonador.data.remote
 
+import com.example.maratonador.data.model.TraktAnticipatedShowItem
+import com.example.maratonador.data.model.TraktCalendarItem
 import com.example.maratonador.data.model.TraktCreateListRequest
 import com.example.maratonador.data.model.TraktHiddenItem
 import com.example.maratonador.data.model.TraktHistoryEntry
@@ -19,6 +21,7 @@ import com.example.maratonador.data.model.TraktUserStats
 import com.example.maratonador.data.model.TraktWatchedItem
 import com.example.maratonador.data.model.TraktWatchlistItem
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
@@ -40,6 +43,13 @@ interface TraktApiService {
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = 40,
     ): List<TraktTrendingShowItem>
+
+    @GET("shows/anticipated")
+    suspend fun getAnticipatedShows(
+        @Query("extended") extended: String = "full",
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 40,
+    ): List<TraktAnticipatedShowItem>
 
     @GET("sync/watchlist/movies/rank")
     suspend fun getMovieWatchlist(
@@ -99,6 +109,12 @@ interface TraktApiService {
         @Body body: TraktSyncRequest,
     )
 
+    @DELETE("users/me/lists/{id}")
+    suspend fun deleteList(
+        @Header("Authorization") authorization: String,
+        @Path("id") id: String,
+    )
+
     @POST("users/me/lists")
     suspend fun createList(
         @Header("Authorization") authorization: String,
@@ -148,6 +164,14 @@ interface TraktApiService {
         @Header("Authorization") authorization: String,
         @Query("extended") extended: String? = "full",
     ): List<TraktWatchlistItem>
+
+    @GET("calendars/my/shows/{start_date}/{days}")
+    suspend fun getMyShowsCalendar(
+        @Header("Authorization") authorization: String,
+        @Path("start_date") startDate: String,
+        @Path("days") days: Int,
+        @Query("extended") extended: String = "full",
+    ): List<TraktCalendarItem>
 
     @GET("shows/{id}/progress/watched")
     suspend fun getShowProgress(

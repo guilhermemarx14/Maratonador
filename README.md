@@ -14,13 +14,14 @@ Maratonador is a native Android app for tracking movies and TV shows. It connect
 </p>
 <p align="center">
   <img src="docs/screenshots/to_watch.png" width="22%" alt="To watch" />
+  <img src="docs/screenshots/upcoming.png" width="22%" alt="Upcoming" />
   <img src="docs/screenshots/movie_details.png" width="22%" alt="Movie details" />
   <img src="docs/screenshots/show_details.png" width="22%" alt="Show details" />
   <img src="docs/screenshots/episodes.png" width="22%" alt="Episodes" />
   <img src="docs/screenshots/stats.png" width="22%" alt="Stats" />
 </p>
 
-_Top: Trending, Watchlist, History, Lists. Bottom: To watch, Movie details, Show details, Episodes, Stats._
+_Top: Trending, Watchlist, History, Lists. Bottom: To watch, Upcoming, Movie details, Show details, Episodes, Stats._
 
 ## How it works
 
@@ -28,7 +29,7 @@ _Top: Trending, Watchlist, History, Lists. Bottom: To watch, Movie details, Show
 2. **Two sections: Movies and TV Shows** - each one has its own set of tabs.
 3. **Discover** - the *Trending* tab lists what is popular on Trakt, and the *Search* tab searches all movies or TV shows.
 4. **Organize** - add or remove titles from your *Watchlist*, mark them as watched, hide the ones you don't care about, and create or edit custom *Lists*.
-5. **Keep up with your shows** - the *To watch* tab shows the next episode of every show you follow, with progress (watched / left). From there you can mark an episode as watched, hide a show from progress, or *drop* it and resume it later.
+5. **Keep up with your shows** - the *To watch* tab shows the next episode of every show you follow, with progress (watched / left) and the total episodes and time left to watch everything. A horizontal *Upcoming* row on top shows the next releases from your shows and the most anticipated new ones (*See more* opens the full list). From there you can mark an episode as watched, hide a show from progress, or *drop* it and resume it later.
 6. **Dive into details** - movie and show screens show the overview, rating, runtime, certification, stats, a YouTube trailer, an image gallery (full-screen viewer) and movie collections. Shows also have a season and episode browser, with the option to mark a whole season as watched.
 7. **History and timeline** - the *History* tab groups what you watched by date, and each title shows when it was released and when you watched it.
 
@@ -40,7 +41,8 @@ _Top: Trending, Watchlist, History, Lists. Bottom: To watch, Movie details, Show
 - Watchlist with sorting (release date, rating, title, date added) and in-list search
 - Watched history grouped by day
 - Custom Trakt lists (create, view, add/remove titles)
-- "To watch" next-episode tracker with hide / drop / resume
+- "To watch" next-episode tracker with hide / drop / resume, remaining episodes and total time
+- Upcoming releases (your shows plus anticipated new ones) with air time and network
 - Season and episode browser
 - Movie collections, trailers and image gallery
 - Locally hidden titles

@@ -2,6 +2,7 @@ package com.example.maratonador.data.remote
 
 import com.example.maratonador.data.model.CollectionDetails
 import com.example.maratonador.data.model.Movie
+import com.example.maratonador.data.model.TmdbWatchProvidersResponse
 import com.example.maratonador.data.model.TrendingMoviesResponse
 import com.example.maratonador.data.model.TvSeason
 import com.example.maratonador.data.model.TvShow
@@ -38,6 +39,16 @@ interface TmdbApiService {
         @Path("season_number") seasonNumber: Int,
         @Query("language") language: String = "en-US",
     ): TvSeason
+
+    @GET("movie/{movie_id}/watch/providers")
+    suspend fun getMovieWatchProviders(
+        @Path("movie_id") movieId: Int,
+    ): TmdbWatchProvidersResponse
+
+    @GET("tv/{tv_id}/watch/providers")
+    suspend fun getTvWatchProviders(
+        @Path("tv_id") tvId: Int,
+    ): TmdbWatchProvidersResponse
 
     @GET("collection/{collection_id}")
     suspend fun getCollection(

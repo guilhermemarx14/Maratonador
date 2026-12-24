@@ -13,6 +13,7 @@ import coil.load
 import com.example.maratonador.R
 import com.example.maratonador.data.model.TrendingMediaUi
 import com.example.maratonador.data.watched.WatchedMoviesStore
+import com.example.maratonador.ui.providers.ProviderIcons
 
 class TrendingMediaAdapter(
     private val onMenuClick: ((TrendingMediaUi, View) -> Unit)? = null,
@@ -41,6 +42,7 @@ class TrendingMediaAdapter(
         private val titleText: TextView = itemView.findViewById(R.id.tv_title)
         private val metaText: TextView = itemView.findViewById(R.id.tv_meta)
         private val optionsButton: View = itemView.findViewById(R.id.btn_options)
+        private val providersContainer: android.widget.LinearLayout = itemView.findViewById(R.id.ll_card_providers)
 
         fun bind(movie: TrendingMediaUi) {
             val context = itemView.context
@@ -66,9 +68,24 @@ class TrendingMediaAdapter(
                 onMovieClick(movie)
             }
 
+            val logos = movie.providerLogos.orEmpty()
+            ProviderIcons.fill(
+                providersContainer,
+                logos,
+                sizeDp = 18,
+                overlapDp = 9,
+                strokeColor = (itemView as? com.google.android.material.card.MaterialCardView)?.cardBackgroundColor,
+                maxIcons = MAX_ICONS,
+            )
+            providersContainer.isVisible = logos.isNotEmpty()
+
             optionsButton.isVisible = onMenuClick != null
             optionsButton.setOnClickListener { onMenuClick?.invoke(movie, optionsButton) }
         }
+    }
+
+    private companion object {
+        const val MAX_ICONS = 3
     }
 
     private object DiffCallback : DiffUtil.ItemCallback<TrendingMediaUi>() {
